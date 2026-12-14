@@ -47,21 +47,21 @@ a card colour with a 1 px bright rim along its top edge, which tapers around the
     toggle. Below 160 px only the toggle is drawn, centered; on macOS with the hidden titlebar the
     column is empty. Buttons lift to the raised colour on hover.
   - **Queues.** Two 32 px cards, 8 px from each side, 6 px apart, with 6 px above them: Needs you
-    filled `blockedCard` and Done filled `doneCard`, each with a shadow, a 16 px mark, the count in
-    13 px bold and the label in 13 px semibold in the matching text colour, and a 20 px keycap
-    reading `Space` or `⇧Space`. The keycap is a surface plate with the bright rim and 12 px
-    semibold muted text. A queue with count 0 is drawn at half opacity.
+    filled with the blocked card tint and Done with the done card tint, each with a shadow, a 16 px
+    mark, the count in 13 px bold and the label in 13 px semibold in the matching text colour, and
+    a 20 px keycap reading `Space` or `⇧Space`. The keycap is a surface plate with the bright rim
+    and 12 px semibold muted text. A queue with count 0 is drawn at half opacity.
   - **Tree** (scrolls, 8 px side padding, 2 px gaps; "No spaces yet." in 12 px dim when empty).
     - **Machine row** (28 px, radius 12, 8 px side padding, 7 px gaps): a 12 px chevron pointing
       right when folded, a 13 px server glyph for a named machine or monitor glyph for this
-      computer, the name in 12 px semibold `machineText`, and `Reconnecting` in 12 px muted when
-      it is down. Later machines get 8 px above.
+      computer, the name in 12 px semibold in the machine-name tint, and `Reconnecting` in 12 px
+      muted when it is down. Later machines get 8 px above.
     - **Space row** (30 px, 18 px left padding to sit under the machine, 7 px gaps, 12 px radius,
       4 px above): an 18 px fold button with a 12 px chevron; an 18 px avatar (radius 5, first
       letter in 10.5 px bold white), or a 13 px branch glyph for a worktree; the name in 13 px
-      semibold; then the git tail
-      in 12 px JetBrains Mono muted, at most 96 px wide. The tail is a repo name and branch joined
-      by ` · ` — the branch is left out when it equals the name, is `main` or `master`, the repo
+      semibold; then the git tail in 12 px JetBrains Mono muted, at most 96 px wide. The tail is a
+      repo name and branch joined by ` · ` — the branch is left out when it equals the name, is
+      `main` or `master`, the repo
       when it equals the name or the space is a worktree — then `↑N` and `↓N` when ahead or behind.
     - **Session row** (30 px, 44 px when blocked; 44 px indent, 62 px in a worktree; 8 px gaps,
       2 px above and below): a 16 px status mark, the name in 13 px, and at the right `Done` in
@@ -110,7 +110,7 @@ keep any other status.
 
 | State | Mark | Row |
 | --- | --- | --- |
-| Needs you (`blocked`) | 16 px filled circle in `blocked` with an alert glyph in `#3A2600`; the circle pulses between 55% and 100% opacity every 1400 ms | 44 px, `blockedCard` fill, bold name and `Needs you · 2m` |
+| Needs you (`blocked`) | 16 px filled circle in `blocked` with an alert glyph in `#3A2600`; the circle pulses between 55% and 100% opacity every 1400 ms | 44 px, blocked card tint, bold name and `Needs you · 2m` |
 | Done (`done`) | 16 px filled circle in `done` with a check in `#FFFFFF` light / `#123527` dark | 30 px, bold name, the word `Done` at the right |
 | Working (`working`) | spinner glyph in `working`, one turn every 900 ms | 30 px, medium name, elapsed at the right |
 | Idle (`idle`) | ring glyph in `idle` at 55% opacity | 30 px, muted name, elapsed at the right |
@@ -140,57 +140,54 @@ every 15 s.
 | Esc | Return the keyboard: the focused terminal, else the last one, else move right |
 | `Cmd-[`, `Cmd-]` | Back or forward through the terminals you visited |
 
-Opening a session runs `agent.focus` and `pane.focus`; the terminal takes the keyboard. The cursor
+Opening a session focuses its agent and pane; the terminal takes the keyboard. The cursor
 row is a raised plate with a bright rim and a large shadow; while the tree holds the keyboard the
 plate turns `#DFD5FF` light or `#5B4F94` dark. The plate fades in over 120 ms. Focus is checked
 every 200 ms so the tint follows the keyboard in and out. The tree repaints every 30 s while the
 window is visible.
 
 **Mouse.** Clicking a queue card jumps like its key. Clicking a machine folds it; clicking a space
-selects it (`space.select`); dragging a space onto another on the same machine reorders it
-(`space.move`, inserted after the target), with the dragged row at 50% and a 2 px accent line
-across the drop target's top, 12 px in from each side. Right-clicking a space opens a 216 × 260
-menu: Rename, New worktree and
-Open worktree when the folder is a repo (a linked worktree also gets Remove worktree), Color with
-six swatches, and Close. The swatches set the space's mark. Clicking a session opens it; clicking a
+selects it; dragging a space onto another on the same machine reorders it, inserted after the
+target, with the dragged row at 50% and a 2 px accent line across the drop target's top, 12 px in
+from each side. Right-clicking a space opens a 216 × 260 menu: Rename, New worktree and Open
+worktree when the folder is a repo (a linked worktree also gets Remove worktree), Color with six
+swatches, and Close. The swatches set the space's mark. Clicking a session opens it; clicking a
 helper focuses its pane, or peeks when it is not an agent. The top toggle folds the sidebar to the
 rail width or hides it, per the Sidebar button option, and expands it again to the remembered
-width, kept in shared `["sidebar.width", <layout name>]`. A hidden sidebar leaves the 8 px sheet
-margin in its place. Search runs `app.palette`; `+ New space` runs `space.new`; the gear runs
-`app.settings`. Tree rows carry no hover fill; the hover fill is on the top-bar buttons, the
-footer buttons, the fold buttons, tabs and menu rows.
+width. A hidden sidebar leaves the 8 px sheet margin in its place. Search opens the command
+palette; `+ New space` makes a space; the gear opens settings. Tree rows carry no hover fill; the
+hover fill is on the top-bar buttons, the footer buttons, the fold buttons, tabs and menu rows.
 
 **Space marks.** Each space gets one of six theme ANSI colours — ansi6 Cyan by default, then ansi3
 Yellow, ansi4 Blue, ansi5 Magenta, ansi2 Green, ansi1 Red — picking the least used. The 18 px
 letter avatar on the space row is filled with that colour. In the letter mode the fill is instead a
 fixed strong colour per hue (`#1b8a7e`, `#c8653a`, `#3f74d9`, `#7461e0`, `#2f8f55`, `#c24f84`) with
-white text, or `#1b1b1b` on a pale custom colour.
+white text; a custom colour that is not one of these and is pale (luminance above 0.18) gets
+`#1b1b1b` text instead.
 
-**Tabs and panel.** Clicking a tab selects it; dragging one onto another moves it (`tab.move`);
-double-click renames it; right-click opens Herdr's tab menu; the close glyph closes the active one.
-The wheel switches tabs, one notch at a time. `‹ N` / `N ›` opens a 220 px popup listing the hidden
-tabs (scrolling past nine). Files and Changes show or hide the 368 px panel and remember the choice
-per space in `localStorage["panels"]`; the enabled list is shared `"workspace.panels"`. With the
-sidebar hidden a 28 px button restores it.
+**Tabs and panel.** Clicking a tab selects it; dragging one onto another moves it; double-click
+renames it; right-click opens Herdr's tab menu; the close glyph closes the active one. The wheel
+switches tabs, one notch at a time. `‹ N` / `N ›` opens a 220 px popup listing the hidden tabs
+(scrolling past nine). Files and Changes show or hide the 368 px panel and remember the choice per
+space; the enabled list comes from the workspace. With the sidebar hidden a 28 px button restores
+it.
 
-**Pane header.** Clicking it focuses the pane. The hover buttons run `pane.split` right or down,
-`pane.zoom`, and `pane.close`. The zoom badge names how many panes the tab has and unzooms.
+**Pane header.** Clicking it focuses the pane. The hover buttons split right, split down, zoom or
+unzoom, and close the pane. The zoom badge names how many panes the tab has and unzooms.
 
 **Visited terminals.** The tab row watches the focused terminal every 200 ms and keeps the last 50
 visits, like a browser. `Cmd-[` and `Cmd-]` step over terminals that are gone and over the current
 one, then focus the target; a new visit after stepping back drops the forward part. A walk's own
 target is ignored for 1000 ms so it is not recorded twice.
 
-**Folds.** Space and machine folds persist in `localStorage` (`clay.folded.spaces`,
-`clay.folded.machines`); the demo does not save changes.
+**Folds.** Space and machine folds persist for the next launch; the demo does not save changes.
 
-**Git.** Each space shows the git state of its first live pane's folder. A repo is read with
-`git rev-parse` (top level and common dir), `git symbolic-ref`, and `git rev-list` against its
-upstream; up to six places are read at once, and a repo in view is read again after 60 s while the
-window is in front or when a command there ends. A local repo's git folder is watched for changes.
-Places git cannot answer for keep what they showed. Once a worktree's repo is known, the list moves
-that space under its main
-checkout with `space.move` passes, retrying after 1 s a write that lost a sync conflict.
+**Git.** Each space shows the git state of its first live pane's folder. A repo is read for its top
+level and common dir, its branch, and its ahead/behind counts against the upstream; up to six
+places are read at once, and a repo in view is read again after 60 s while the window is in front
+or when a command there ends. A local repo's git folder is watched for changes. Places git cannot
+answer for keep what they showed. Once a worktree's repo is known, the list moves that space under
+its main checkout, retrying after 1 s a move that lost a sync conflict.
 
 ## Built from
 
@@ -207,11 +204,11 @@ checkout with `space.move` passes, retrying after 1 s a write that lost a sync c
   - `work` column (`resizable: false`): `tabs` (px 46, `window_drag`, `clay-tabs`), `work-body`
     row with `sheet-left-margin` (px 8, hidden), `sheet` (row, chrome, gap 8) and
     `sheet-right-margin` (px 8), then `work-bottom` (px 8).
-  - `sheet` holds `main` (block, chrome, `tab: "active"`; pane gap 8, background `background`,
-    veil 0.15, `lone: true`, header `clay-pane` at height 32, `program_background: false`, corners
-    radii 13 outside chrome) and a hidden `panel` (column, px 368, min 280, max 900) whose
-    `panel-body` stack (`active: "files"`) holds `files` and `changes` blocks on the surface colour,
-    `bare: true`.
+  - `sheet` holds `main` (block, chrome, `tab: "active"`) with a pane of gap 8, background
+    `background`, veil 0.15, `lone: true`, a `clay-pane` header at height 32 with
+    `program_background: false`, and corners radii 13 outside chrome; and a hidden `panel` (column,
+    px 368, min 280, max 900) whose `panel-body` stack (`active: "files"`) holds `files` and
+    `changes` blocks on the surface colour, `bare: true`.
 - `layouts/clay-demo.json`: the same tree with `toast: "clay-demo-toast"`,
   `"preview": "layouts/clay-demo.png"`, `demo: true` on `sidebar-tree` and `tabs`, and a
   `clay-demo-term` block in place of the live `main` block; it has no `pane_gaps` option.
@@ -245,6 +242,9 @@ checkout with `space.move` passes, retrying after 1 s a write that lost a sync c
   `keys`, `layout`, `layoutOptions`, `machines`, `nextCommand`, `openOverlay`, `panes`, `props`,
   `run`, `setShared`, `settings`, `shared`, `spaces`, `terminals`, `theme`, `watchFolder`,
   `window`.
+- Shared state: `space.colors` (space ID → palette token), `["sidebar.width", <layout name>]` (the
+  width to restore) and `"workspace.panels"` (the enabled panel list). localStorage holds
+  `clay.folded.spaces`, `clay.folded.machines` and `panels` (per-space panel choice).
 - Commands run: `agent.focus`, `pane.focus`, `pane.go`, `pane.split` (right or down), `pane.zoom`,
   `pane.close`, `terminal.peek`, `space.select`, `space.new`, `space.move`, `space.rename`,
   `space.close`, `tab.select`, `tab.move`, `tab.rename`, `tab.close`, `tab.next`, `tab.prev`,
@@ -284,7 +284,7 @@ checkout with `space.move` passes, retrying after 1 s a write that lost a sync c
   the rebuild path in `spaces.js` (`Connect`, `hc machine rm` / `add`) is not drawn by this layout.
 - **The rail does not compact.** The toggle resizes the sidebar to 44 px (76 px on macOS), and
   `sidebar_button: hide` removes it instead and shows the 8 px sheet margin. `clay-side` draws the
-  same queue cards and tree rows at every width, so at 44 px they clip; only the top bar switches
+  same queue cards and tree rows at every width, with no compact variant; only the top bar switches
   to the toggle alone, and the footer drops the `New space` label. `spaces.js` contains a compact
   rail renderer, but this layout never calls it. On macOS with the hidden titlebar the 76 px rail's
   top bar is empty (the traffic lights own that space), and the tab row's restore button appears
@@ -319,18 +319,17 @@ checkout with `space.move` passes, retrying after 1 s a write that lost a sync c
   the terminal with `clay-demo-term`, and routes notifications through a toast mod that closes them
   at once. Demo mode skips every focus, select and move command in the tree, and right-clicking a
   space does nothing; the tab row has no handlers. The top bar's toggle and search and the footer's
-  `New space` and settings still run their commands. The demo layout has no
-  `layout:clay` keys zone, so the tree keys need the live layout. `render.sh` writes
-  `layouts/clay.png` and then copies it to `layouts/clay-demo.png`, so both picker pictures are the
-  same dark capture.
+  `New space` and settings still run their commands. There is no `layout:clay-demo` key zone, so
+  the tree keys need the live layout. `render.sh` writes `layouts/clay.png` and then copies it to
+  `layouts/clay-demo.png`, so both picker pictures are the same dark capture.
 - **Sizes are decisions.** The sidebar starts at 268 px and is clamped to 44–480; the panel starts
   at 368 and is clamped to 280–900; the tree's minimum is 90 px; the expanded threshold is 160 px.
   The preview pictures are 2560 × 1600 (16:10) and both layout pictures 640 × 400.
 - **Install and preview are scripted.** `install.sh` needs `python3` for `merge-keys.py` and
   `herdr-app` for the checks; `merge-keys.py` wholesale replaces the `layout:clay` zone, so a
   dropped shortcut leaves too, while a conflicting binding elsewhere is kept and printed.
-  `render.sh` uses macOS `sips`, `ioreg` and `osascript`, and refuses while the screen is locked or
-  another preview window runs.
+  The preview scripts use macOS `sips`, `ioreg` and `osascript`, and `render.sh` refuses while the
+  screen is locked or another preview window runs.
 - **macOS is the assumed frame.** The traffic-light offsets, the 76 px rail, the 76 px tab-row
   inset for a hidden sidebar and the window buttons are all read from the platform; other
   platforms fall back to the 44 px rail and the full-width tab row.
