@@ -9,7 +9,7 @@ import { SidebarMenu, formatShortcut } from "./menus.js";
 import {
   DEFAULT_SIDEBAR_WIDTH, SIDEBAR, expanded, findNode, rememberWidth, sidebarMode, toggleSidebar,
 } from "./sidebar.js";
-import { buildTree, nextSession } from "./tree.js";
+import { buildTree, nextSession, openFolds } from "./tree.js";
 import { DEMO_FOLDS, demoTree } from "./demo.js";
 import { avatar, chip, iconPath, keycap, rowColors, statusMark, topLine } from "./status.js";
 
@@ -147,9 +147,7 @@ export default class ClaySide extends View {
   treeView(t, narrow, cx) {
     const dark = settings()?.dark === true;
     const now = Date.now();
-    const model = this.demo
-      ? demoTree(now, { foldedSpaces: [...this.foldedSpaces], foldedMachines: [...this.foldedMachines] })
-      : checking() ? buildTree({ now }) : this.liveModel(now);
+    const model = this.buildModel(now);
     this.model = model;
     this.keyboard = this.handle.is_focused();
     if (this.cursorId && !model.rows.some((row) => row.id === this.cursorId)) this.cursorId = null;
@@ -171,6 +169,11 @@ export default class ClaySide extends View {
         .children(model.rows.length
           ? model.rows.map((row) => this.row(t, row, dark, narrow, cx))
           : [div().px(16).py(10).text_size(12).text_color(t.dim).child("No spaces yet.")]));
+  }
+
+  buildModel(now) {
+    if (this.demo) return demoTree(now, { foldedSpaces: [...this.foldedSpaces], foldedMachines: [...this.foldedMachines] });
+    return checking() ? buildTree({ now }) : this.liveModel(now);
   }
 
   liveModel(now) {
@@ -346,6 +349,9 @@ export default class ClaySide extends View {
     return h_flex().gap(4).flex_none().children([
       counts.blocked > 0 ? chip(t, "blocked", counts.blocked, dark, this.demo) : null,
       counts.done > 0 ? chip(t, "done", counts.done, dark, this.demo) : null,
+      counts.working + counts.idle > 0
+        ? chip(t, counts.working > 0 ? "working" : "idle", counts.working + counts.idle, dark, this.demo)
+        : null,
     ].filter(Boolean));
   }
 
@@ -499,11 +505,16 @@ export default class ClaySide extends View {
   jump(kind, cx) {
     const model = this.model;
     if (!model) return;
-    const from = this.cursorId && model.sessions.some((session) => session.id === this.cursorId)
+    const queue = model.queue ?? model.sessions;
+    const from = this.cursorId && queue.some((session) => session.id === this.cursorId)
       ? this.cursorId
-      : model.sessions.find((session) => session.focused)?.id ?? null;
-    const target = nextSession(model.sessions, from, kind);
+      : queue.find((session) => session.focused)?.id ?? null;
+    const target = nextSession(queue, from, kind);
     if (!target) return;
+    if (openFolds(target, this.foldedSpaces, this.foldedMachines)) {
+      this.saveFolds();
+      this.model = this.buildModel(Date.now());
+    }
     this.cursorId = target.id;
     this.scrollTo(target.id);
     if (!this.demo) {

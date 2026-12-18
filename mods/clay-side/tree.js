@@ -55,6 +55,9 @@ function helperStatus(terminal) {
 const chipsOf = (sessions) => ({
   blocked: sessions.filter((session) => session.status === "blocked").length,
   done: sessions.filter((session) => session.status === "done").length,
+  working: sessions.filter((session) => session.status === "working").length,
+  idle: sessions.filter((session) => session.status !== "blocked" && session.status !== "done"
+    && session.status !== "working").length,
 });
 
 export function buildTree({
@@ -122,6 +125,7 @@ export function buildTree({
     const info = group.name === undefined ? null : machines.find((machine) => (machine.name ?? null) === group.name);
     const connected = !down.has(group.name) && info?.connected !== false;
     const foldKey = group.name === undefined ? null : group.name === null ? "__local" : group.name;
+    for (const session of groupSessions) session.machineKey = foldKey;
     if (showMachines) {
       rows.push({
         kind: "machine",
@@ -178,6 +182,7 @@ export function buildTree({
   return {
     rows,
     sessions: rows.filter((row) => row.kind === "session"),
+    queue: groups.flatMap((group) => group.entries.flatMap((entry) => sessionsBySpace.get(entry.w.id) ?? [])),
     counts: chipsOf(allSessions),
     showMachines,
   };
@@ -191,4 +196,10 @@ export function nextSession(sessions, fromId, status) {
     if (row.status === status) return row;
   }
   return null;
+}
+
+export function openFolds(session, foldedSpaces, foldedMachines) {
+  const space = foldedSpaces.delete(session.spaceId);
+  const machine = foldedMachines.delete(session.machineKey);
+  return space || machine;
 }

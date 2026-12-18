@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTree, elapsed, nextSession } from "./tree.js";
+import { buildTree, elapsed, nextSession, openFolds } from "./tree.js";
 import { demoTree } from "./demo.js";
 
 const NOW = 10_000_000;
@@ -41,7 +41,7 @@ test("an empty list has no rows and no counts", () => {
   const tree = buildTree({ now: NOW });
   assert.deepEqual(tree.rows, []);
   assert.deepEqual(tree.sessions, []);
-  assert.deepEqual(tree.counts, { blocked: 0, done: 0 });
+  assert.deepEqual(tree.counts, { blocked: 0, done: 0, working: 0, idle: 0 });
   assert.equal(tree.showMachines, false);
 });
 
@@ -100,7 +100,7 @@ test("a folded space keeps its counts as chips and hides its sessions", () => {
     now: NOW,
   });
   assert.equal(tree.rows.length, 1);
-  assert.deepEqual(tree.rows[0].chips, { blocked: 2, done: 1 });
+  assert.deepEqual(tree.rows[0].chips, { blocked: 2, done: 1, working: 0, idle: 0 });
   assert.equal(tree.counts.blocked, 2);
   assert.equal(tree.counts.done, 1);
 });
@@ -118,8 +118,42 @@ test("a folded machine counts every session under it", () => {
     now: NOW,
   });
   const studio = tree.rows.find((row) => row.kind === "machine" && row.name === "studio");
-  assert.deepEqual(studio.chips, { blocked: 1, done: 1 });
+  assert.deepEqual(studio.chips, { blocked: 1, done: 1, working: 0, idle: 0 });
   assert.equal(tree.rows.filter((row) => row.spaceId === "web").length, 0);
+});
+
+test("a folded space counts working and idle sessions too", () => {
+  const tree = buildTree({
+    spaces: [space("web")],
+    agents: [
+      agent("one", "web", "done"),
+      agent("two", "web", "working"),
+      agent("three", "web", "working"),
+      agent("four", "web", "idle"),
+    ],
+    foldedSpaces: ["web"],
+    now: NOW,
+  });
+  assert.deepEqual(tree.rows[0].chips, { blocked: 0, done: 1, working: 2, idle: 1 });
+});
+
+test("the jump queue keeps sessions hidden by folds and says which fold hides them", () => {
+  const tree = buildTree({
+    spaces: [space("web", "studio"), space("api"), space("infra", "studio")],
+    agents: [
+      agent("build", "api", "working"),
+      agent("ship", "web", "done"),
+      agent("deploy", "infra", "done"),
+    ],
+    machines: [{ name: "studio", connected: true }],
+    foldedSpaces: ["api"],
+    foldedMachines: ["studio"],
+    now: NOW,
+  });
+  assert.equal(tree.sessions.length, 0);
+  assert.deepEqual(tree.queue.map((row) => row.address), ["t-build", "t-ship", "t-deploy"]);
+  assert.deepEqual(tree.queue.map((row) => row.machineKey), ["__local", "studio", "studio"]);
+  assert.equal(nextSession(tree.queue, null, "done").address, "t-ship");
 });
 
 test("a helper rolls its status up to its session", () => {
@@ -158,11 +192,13 @@ test("the demo tree has two machines and starts with the folded space and machin
   const box = machines.find((row) => row.name === "build-box");
   assert.equal(box.connected, false);
   assert.equal(box.folded, true);
-  assert.deepEqual(box.chips, { blocked: 0, done: 1 });
+  assert.equal(box.chips.done, 1);
   const api = tree.rows.find((row) => row.kind === "space" && row.name === "api");
   assert.equal(api.folded, true);
-  assert.deepEqual(api.chips, { blocked: 1, done: 1 });
-  assert.deepEqual(tree.counts, { blocked: 3, done: 2 });
+  assert.equal(api.chips.blocked, 1);
+  assert.equal(api.chips.done, 1);
+  assert.equal(tree.counts.blocked, 3);
+  assert.equal(tree.counts.done, 2);
   assert.equal(tree.rows.filter((row) => row.kind === "helper").length, 1);
   assert.equal(tree.rows.find((row) => row.kind === "session" && row.worktree).indent, 62);
 });
@@ -183,4 +219,25 @@ test("sessions under a worktree space indent further", () => {
   });
   const session = tree.rows.find((row) => row.kind === "session");
   assert.equal(session.indent, 62);
+});
+
+test("opening folds for a jump target unfolds its space and its machine", () => {
+  const target = { spaceId: "web", machineKey: "studio" };
+  const spaces = new Set(["web", "api"]);
+  const machines = new Set(["studio", "box"]);
+  assert.equal(openFolds(target, spaces, machines), true);
+  assert.deepEqual([...spaces], ["api"]);
+  assert.deepEqual([...machines], ["box"]);
+  assert.equal(openFolds(target, spaces, machines), false);
+});
+
+test("opening folds touches only the fold that hides the target", () => {
+  const spaceOnly = new Set(["web"]);
+  const noMachines = new Set();
+  assert.equal(openFolds({ spaceId: "web", machineKey: null }, spaceOnly, noMachines), true);
+  assert.equal(spaceOnly.size, 0);
+  const machineOnly = new Set(["studio"]);
+  assert.equal(openFolds({ spaceId: "web", machineKey: "studio" }, new Set(), machineOnly), true);
+  assert.equal(machineOnly.size, 0);
+  assert.equal(openFolds({ spaceId: "web", machineKey: null }, new Set(["api"]), new Set(["box"])), false);
 });

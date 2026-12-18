@@ -47,13 +47,13 @@ export function keycap(t, label, dark) {
 
 export function chip(t, kind, count, dark, still = false) {
   const ink = rowColors(dark);
-  const blocked = kind === "blocked";
+  const card = { blocked: ink.blockedCard, done: ink.doneCard }[kind] ?? t.surface;
+  const text = { blocked: ink.blockedText, done: ink.doneText }[kind] ?? t.muted;
   return h_flex().relative().h(18).px(6).rounded(9).flex_none().items_center().gap(3)
     .bg(ink.highlight).shadow_sm()
-    .child(topLine(blocked ? ink.blockedCard : ink.doneCard, 9))
+    .child(topLine(card, 9))
     .child(statusMark(t, kind, 12, dark, still))
-    .child(div().relative().text_size(12).font_bold().text_color(blocked ? ink.blockedText : ink.doneText)
-      .child(String(count)));
+    .child(div().relative().text_size(12).font_bold().text_color(text).child(String(count)));
 }
 
 export function avatar(t, fill, name, dark) {

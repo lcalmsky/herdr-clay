@@ -121,8 +121,9 @@ state (Needs you, Done, Working, Idle), then by the newest sequence. Elapsed rea
 
 **Machines.** One machine draws no machine row; the tree starts at spaces. With more than one, the
 rows are grouped under a header per machine: this computer first, then other machines by name,
-then reconnecting ones. Folding a machine leaves its blocked and done counts as two 18 px chips
-(12 px mark, 12 px bold count, 6 px side padding, bright rim). A machine that cannot be reached
+then reconnecting ones. Folding a machine or a space leaves its counts as up to three 18 px chips
+(12 px mark, 12 px bold count, 6 px side padding, bright rim): blocked, done, and one for the rest
+of its sessions, marked with the spinner when any of them is working and the dim ring otherwise. A machine that cannot be reached
 dims its spaces, sessions and helpers to 62% and reads `Reconnecting`. The machine list is read
 every 15 s.
 
@@ -294,6 +295,8 @@ its main checkout, retrying after 1 s a move that lost a sync conflict.
   field appears only at 210 px or wider.
 - **Queue jumps are silent.** `Space` and `Shift-Space` do nothing when no session has the target
   state, and clicking a queue card with count 0 does the same; this layout draws no message.
+- **Queue jumps unfold.** A jump to a session inside a folded space or machine unfolds both, and
+  the unfold is saved like a click on the fold button.
 - **Row heights and indents are fixed.** Sessions are 30 px, 44 px when blocked; helpers 24 px;
   spaces 30 px; machines 28 px. The session indent is 44 px, or 62 px inside a worktree; the
   helper indent is 62 px. A tab name is capped at 170 px and the pane name at 260 px; the git tail
@@ -359,7 +362,8 @@ its main checkout, retrying after 1 s a move that lost a sync conflict.
 - A blocked session is a 44 px amber card with a pulsing alert and `Needs you · 2m`; clicking it
   focuses its pane. A finished turn is a green check with `Done`, and an idle one is the dim ring
   with an elapsed time.
-- `Space` and `Shift-Space` walk the sessions of that state and wrap; with no match nothing moves.
+- `Space` and `Shift-Space` walk the sessions of that state, folded ones included, and wrap; with
+  no match nothing moves.
 - The sidebar toggle folds to 44 px (76 px on macOS) or hides, per the option; a hidden sidebar
   leaves the 8 px sheet margin and the tab row gains its restore button, and expanding returns to
   the remembered width.
