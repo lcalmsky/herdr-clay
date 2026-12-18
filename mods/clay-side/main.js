@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import {
-  agents, checking, focused, keys, layout, layoutOptions, machines, nextCommand, openOverlay, props, run, setShared,
+  agents, checking, focused, keys, layout, layoutOptions, machines, nextCommand, openOverlay, panes, props, run, setShared,
   settings, shared, spaces, terminals, theme, window,
 } from "herdr";
 import { DEFAULT_COLOR, PALETTE, STRONG, SpaceList, markFill } from "./spaces.js";
@@ -178,10 +178,12 @@ export default class ClaySide extends View {
 
   liveModel(now) {
     const list = spaces();
-    const ordered = this.spaces?.ordered(list, machines()) ?? [];
+    const ps = panes();
+    const ordered = this.spaces?.ordered(list, machines(), ps) ?? [];
     return buildTree({
       spaces: ordered,
       agents: agents(),
+      folders: this.spaces?.folders(list, ps) ?? {},
       terminals: terminals(),
       machines: this.machineInfo(),
       reconnecting: Object.keys(this.spaces?.reconnecting ?? {}),
@@ -255,6 +257,7 @@ export default class ClaySide extends View {
     switch (row.kind) {
       case "machine": return this.machineRow(t, row, dark, cx);
       case "space": return this.spaceRow(t, row, dark, cx);
+      case "folder": return this.folderRow(t, row, dark);
       case "session": return this.sessionRow(t, row, dark, cx);
       case "helper": return this.helperRow(t, row, dark, cx);
       default: return div();
@@ -353,6 +356,17 @@ export default class ClaySide extends View {
         ? chip(t, counts.working > 0 ? "working" : "idle", counts.working + counts.idle, dark, this.demo)
         : null,
     ].filter(Boolean));
+  }
+
+  folderRow(t, row, dark) {
+    const cursor = this.cursorId === row.id;
+    return h_flex().id(`clay-folder-${row.id}`).relative().h(24).pl(row.indent).pr(8).gap(6).flex_none().rounded(12)
+      .items_center().opacity(row.dimmed ? 0.62 : 1)
+      .child(this.overlay(t, row.id, dark, cursor, t.raised, "lg", cursor && this.keyboard))
+      .child(div().relative().w(12).flex_none().when(row.linked,
+        (el) => el.child(svg(iconPath("branch")).size(12).flex_none().text_color(t.dim))))
+      .child(div().relative().flex_1().min_w(0).truncate().text_size(11.5).font_family("JetBrains Mono")
+        .text_color(t.dim).child(row.name));
   }
 
   sessionRow(t, row, dark, cx) {

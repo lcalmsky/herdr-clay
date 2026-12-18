@@ -30,6 +30,15 @@ function spaceLocations(sp, ps) {
   });
   return { spaceByTab, locations };
 }
+
+// Each terminal's own live folder, so sessions of one space can be told apart by where they work.
+function paneLocations(sp, ps, spaceByTab) {
+  const machineOf = new Map(sp.map((s) => [s.id, s.machine ?? null]));
+  return ps.filter((p) => p.terminal && p.cwd && spaceByTab.has(p.tab)).map((p) => {
+    const machine = machineOf.get(spaceByTab.get(p.tab));
+    return { terminal: p.terminal, cwd: p.cwd, machine, key: JSON.stringify([machine, p.cwd]) };
+  });
+}
 const RAIL_CELL = 32;
 // A space's name and its git tail never shrink below this, so a short one ("api")
 // stays readable instead of turning into an ellipsis next to a long branch.
@@ -158,6 +167,7 @@ export class SpaceList {
     const at = Object.fromEntries(sp.map((s, i) => [s.id, locations[i].key]));
     const placeByKey = new Map();
     for (const loc of locations) if (loc.cwd) placeByKey.set(loc.key, loc.machine);
+    for (const pane of paneLocations(sp, ps, spaceByTab)) placeByKey.set(pane.key, pane.machine);
     const keys = new Set(placeByKey.keys());
     for (const k of Object.keys(this.git)) if (!keys.has(k)) {
       delete this.git[k];
@@ -317,7 +327,7 @@ export class SpaceList {
       );
       const name = repoName(repo);
       const [ahead, behind] = counts.code === 0 ? counts.stdout.trim().split(/\s+/).map(Number) : [0, 0];
-      const info = { name, branch: branch.code === 0 ? branch.stdout.trim().replace(/^refs\/heads\//, "") : "(detached)", ahead, behind, repo: JSON.stringify([on, repo]), linked: repo !== `${top}/.git` };
+      const info = { name, top, branch: branch.code === 0 ? branch.stdout.trim().replace(/^refs\/heads\//, "") : "(detached)", ahead, behind, repo: JSON.stringify([on, repo]), linked: repo !== `${top}/.git` };
       this.git[key] = info;
       if (!on) this.watch(repo, cx);
     } catch {
@@ -358,15 +368,35 @@ export class SpaceList {
       && this.ordering.machines.every(name => ms.some(m => m.name === name && m.layout === "ready"));
   }
 
+  // Terminal address -> the folder it works in: its repo's top, else the folder itself.
+  // Missing for a terminal git has never answered for.
+  folders(sp, ps) {
+    const { spaceByTab } = spaceLocations(sp, ps);
+    const out = {};
+    this.lastFolder ??= {};
+    for (const pane of paneLocations(sp, ps, spaceByTab)) {
+      // After a cd, keep the old folder until git answers for the new one, so the row stays put.
+      if (!(pane.key in this.git)) {
+        if (this.lastFolder[pane.terminal]) out[pane.terminal] = this.lastFolder[pane.terminal];
+        continue;
+      }
+      const git = this.git[pane.key];
+      const id = git?.top ?? pane.cwd;
+      out[pane.terminal] = { id, name: base(id), linked: git?.linked === true };
+    }
+    this.lastFolder = out;
+    return out;
+  }
+
   // Spaces in order, each worktree space moved under its main checkout's.
-  ordered(sp, ms) {
-    const { locations } = spaceLocations(sp, panes());
+  ordered(sp, ms, ps = panes()) {
+    const { locations } = spaceLocations(sp, ps);
     const now = Date.now();
     const list = sp.map((w, i) => {
       const key = locations[i].key;
       if (!this.shown.has(w.id) && (key in this.git || now - (this.born[w.id] ??= now) > 1500))
         this.shown.add(w.id);
-      return { w, i, g: this.git[key] ?? null };
+      return { w, i, g: this.git[key] ?? null, home: locations[i].cwd };
     });
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
     const nested = (r) => r.g?.linked && mains.has(r.g.repo);

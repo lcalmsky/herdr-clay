@@ -241,3 +241,75 @@ test("opening folds touches only the fold that hides the target", () => {
   assert.equal(machineOnly.size, 0);
   assert.equal(openFolds({ spaceId: "web", machineKey: null }, new Set(["api"]), new Set(["box"])), false);
 });
+
+const msaSpace = () => space("ds", null, { g: { name: "msa", top: "/r/msa" } });
+const msaFolders = {
+  "t-lane-a": { id: "/r/msa-cas", name: "msa-cas", linked: true },
+  "t-lane-b": { id: "/r/msa-cas", name: "msa-cas", linked: true },
+  "t-lane-c": { id: "/r", name: "r", linked: false },
+  "t-one": { id: "/r/msa", name: "msa", linked: false },
+  "t-two": { id: "/r/msa", name: "msa", linked: false },
+};
+const msaAgents = () => [
+  agent("lane-a", "ds", "working", { seq: 9 }),
+  agent("lane-b", "ds", "done", { seq: 8 }),
+  agent("lane-c", "ds", "working", { seq: 7 }),
+  agent("one", "ds", "working", { seq: 2 }),
+  agent("two", "ds", "idle", { seq: 1 }),
+];
+
+test("a space whose sessions work in several folders groups them, its own folder first", () => {
+  const tree = buildTree({ spaces: [msaSpace()], agents: msaAgents(), folders: msaFolders, now: NOW });
+  const shape = tree.rows.slice(1).map((row) => (row.kind === "folder" ? `[${row.name}]` : row.address));
+  assert.deepEqual(shape, ["[msa]", "t-one", "t-two", "[msa-cas]", "t-lane-b", "t-lane-a", "[r]", "t-lane-c"]);
+  assert.equal(tree.rows.find((row) => row.kind === "folder" && row.name === "msa-cas").linked, true);
+  assert.equal(tree.rows.find((row) => row.address === "t-one").indent, 62);
+  assert.deepEqual(tree.queue.map((row) => row.address), ["t-one", "t-two", "t-lane-b", "t-lane-a", "t-lane-c"]);
+});
+
+test("a space whose sessions share one folder draws no folder rows", () => {
+  const folders = { "t-one": msaFolders["t-one"], "t-two": msaFolders["t-two"] };
+  const tree = buildTree({
+    spaces: [msaSpace()],
+    agents: msaAgents().filter((row) => row.address === "t-one" || row.address === "t-two"),
+    folders,
+    now: NOW,
+  });
+  assert.equal(tree.rows.some((row) => row.kind === "folder"), false);
+  assert.equal(tree.rows.find((row) => row.address === "t-one").indent, 44);
+});
+
+test("a session whose folder is not known yet stays with the space's own folder", () => {
+  const folders = { "t-lane-a": msaFolders["t-lane-a"] };
+  const tree = buildTree({ spaces: [msaSpace()], agents: msaAgents().slice(0, 1).concat(msaAgents().slice(3, 4)), folders, now: NOW });
+  const shape = tree.rows.slice(1).map((row) => (row.kind === "folder" ? `[${row.name}]` : row.address));
+  assert.deepEqual(shape, ["[msa]", "t-one", "[msa-cas]", "t-lane-a"]);
+});
+
+test("a folder row reads the same whichever of its sessions sorts first", () => {
+  const worktree = space("ds", null, { g: { name: "msa", top: "/r/msa-cas", linked: true } });
+  const agents = [
+    agent("unknown", "ds", "blocked", { seq: 9 }),
+    agent("known", "ds", "working", { seq: 1 }),
+    agent("other", "ds", "working", { seq: 0 }),
+  ];
+  const folders = {
+    "t-known": { id: "/r/msa-cas", name: "msa-cas", linked: true },
+    "t-other": { id: "/r/x", name: "x", linked: false },
+  };
+  const tree = buildTree({ spaces: [worktree], agents, folders, now: NOW });
+  const own = tree.rows.find((row) => row.kind === "folder");
+  assert.equal(own.name, "msa-cas");
+  assert.equal(own.linked, true);
+  const shape = tree.rows.slice(1).map((row) => (row.kind === "folder" ? `[${row.name}]` : row.address));
+  assert.deepEqual(shape, ["[msa-cas]", "t-unknown", "t-known", "[x]", "t-other"]);
+});
+
+test("a space outside git still lists its own folder first", () => {
+  const plain = space("notes", null, { home: "/x" });
+  const agents = [agent("here", "notes", "working", { seq: 1 }), agent("away", "notes", "working", { seq: 2 })];
+  const folders = { "t-here": { id: "/x", name: "x", linked: false }, "t-away": { id: "/a", name: "a", linked: false } };
+  const tree = buildTree({ spaces: [plain], agents, folders, now: NOW });
+  const shape = tree.rows.slice(1).map((row) => (row.kind === "folder" ? `[${row.name}]` : row.address));
+  assert.deepEqual(shape, ["[x]", "t-here", "[a]", "t-away"]);
+});

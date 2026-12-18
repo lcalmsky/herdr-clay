@@ -2,6 +2,8 @@ const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 
 export const rank = (status) => RANK[status] ?? 0;
 
+const base = (path) => path.replace(/\/+$/, "").split("/").pop();
+
 const mostUrgent = (list) => list.reduce((top, status) => (rank(status) > rank(top) ? status : top), null);
 
 const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
@@ -60,9 +62,28 @@ const chipsOf = (sessions) => ({
     && session.status !== "working").length,
 });
 
+// Sessions of one space by the folder they work in (a repo's top, else the folder itself), the
+// space's own folder first. A session whose folder is not known yet stays with the space's own.
+export function folderGroups(sessions, folders = {}, home = null) {
+  const own = home ?? "";
+  const groups = new Map();
+  for (const session of sessions) {
+    const folder = folders[session.address] ?? null;
+    const id = folder?.id ?? own;
+    if (!groups.has(id)) groups.set(id, { id, name: null, linked: false, sessions: [] });
+    const group = groups.get(id);
+    if (folder && group.name === null) Object.assign(group, { name: folder.name, linked: folder.linked === true });
+    group.sessions.push(session);
+  }
+  for (const group of groups.values()) group.name ??= group.id === own && own ? base(own) : null;
+  return [...groups.values()].sort((a, b) =>
+    (b.id === own) - (a.id === own) || (a.name ?? "").localeCompare(b.name ?? ""));
+}
+
 export function buildTree({
   spaces = [],
   agents = [],
+  folders = {},
   terminals = [],
   machines = [],
   reconnecting = [],
@@ -77,6 +98,7 @@ export function buildTree({
   const foldedMachineSet = new Set(foldedMachines);
   const down = new Set(reconnecting);
   const sessionsBySpace = new Map();
+  const foldersBySpace = new Map();
 
   for (const entry of spaces) {
     const list = agents
@@ -101,7 +123,9 @@ export function buildTree({
         };
       });
     list.sort((a, b) => rank(b.status) - rank(a.status) || b.seq - a.seq);
-    sessionsBySpace.set(entry.w.id, list);
+    const byFolder = folderGroups(list, folders, entry.g?.top ?? entry.home ?? entry.w.folder ?? null);
+    foldersBySpace.set(entry.w.id, byFolder.length > 1 ? byFolder : null);
+    sessionsBySpace.set(entry.w.id, byFolder.flatMap((item) => item.sessions));
   }
 
   const names = new Set();
@@ -158,8 +182,22 @@ export function buildTree({
         color: colors[entry.w.id] ?? null,
       });
       if (folded) continue;
+      const byFolder = foldersBySpace.get(entry.w.id);
+      const nest = byFolder ? 18 : 0;
       for (const session of sessions) {
-        rows.push({ ...session, indent: session.worktree ? 62 : 44, dimmed: !connected });
+        const folder = byFolder?.find((item) => item.sessions[0] === session);
+        if (folder) {
+          rows.push({
+            kind: "folder",
+            id: `folder:${entry.w.id}:${folder.id}`,
+            spaceId: entry.w.id,
+            name: folder.name ?? entry.g?.name ?? entry.w.name,
+            linked: folder.linked || (folder.id === entry.g?.top && entry.g?.linked === true),
+            indent: session.worktree ? 58 : 40,
+            dimmed: !connected,
+          });
+        }
+        rows.push({ ...session, indent: (session.worktree ? 62 : 44) + nest, dimmed: !connected });
         const forced = session.helpers.some((kid) => kid.status === "blocked");
         if (helpersFolded && !forced) continue;
         rows.push(...session.helpers.map((kid) => ({
@@ -169,7 +207,7 @@ export function buildTree({
           parentAddress: session.address,
           spaceId: session.spaceId,
           worktree: session.worktree,
-          indent: 62,
+          indent: 62 + nest,
           dimmed: !connected,
           name: clean(kid.terminal.name) || kid.terminal.template || kid.terminal.program?.name || kid.terminal.address,
           status: kid.status,

@@ -119,6 +119,13 @@ The queues count every session on every machine by this state, folded or not. Se
 state (Needs you, Done, Working, Idle), then by the newest sequence. Elapsed reads `<1m`, `Nm`,
 `Nh`, `Nd`.
 
+**Folders.** When the sessions of one space work in more than one folder (a repo's top, else the
+folder itself, read from each terminal's live folder), the space lists them under a 24 px folder
+row per folder: 11.5 px JetBrains Mono in `dim`, a branch glyph for a linked worktree, the space's
+own folder first and the rest by name. Sessions under a folder row indent 18 px further. A session
+whose folder git has not answered for yet stays under the space's own folder. A space whose
+sessions share one folder draws no folder row.
+
 **Machines.** One machine draws no machine row; the tree starts at spaces. With more than one, the
 rows are grouped under a header per machine: this computer first, then other machines by name,
 then reconnecting ones. Folding a machine or a space leaves its counts as up to three 18 px chips
@@ -223,8 +230,8 @@ its main checkout, retrying after 1 s a move that lost a sync conflict.
   `props.demoExpandOffline` opens the offline machine; `props.menu: "space"` plus `props.space`
   draws the right-click menu in a popup. Files: `main.js` (the three parts, queue rows, row
   drawing, cursor, keys, jumps, space drag), `spaces.js` (`SpaceList`: git reads, machine list,
-  reconnecting state, colour assignment, palette), `tree.js` (`buildTree`, `sessionName`,
-  `elapsed`, `helperTree`, `nextSession`), `menus.js` (`SidebarMenu`, `formatShortcut`),
+  reconnecting state, colour assignment, palette, each terminal's folder), `tree.js` (`buildTree`,
+  `folderGroups`, `sessionName`, `elapsed`, `helperTree`, `nextSession`, `openFolds`), `menus.js` (`SidebarMenu`, `formatShortcut`),
   `status.js` (`statusMark`, `chip`, `keycap`, `avatar`, `topLine`, `rowColors`),
   `sidebar.js` (toggle, rail width, remembered width), `demo.js` (6 spaces, 10 sessions, 2 helpers;
   `api` and `build-box` start folded), `icons/` (20 SVGs), `fonts/` (Pretendard Regular, Medium,
