@@ -2,6 +2,7 @@
   "layout:clay": {
     "ctrl-alt-p": "clay-side.toggle",
     "cmd-[": "clay-tabs.history_back",
-    "cmd-]": "clay-tabs.history_forward"
+    "cmd-]": "clay-tabs.history_forward",
+    "cmd-p": "mod.open:clay-picker"
   }
 }

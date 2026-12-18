@@ -140,6 +140,7 @@ every 15 s.
 | Shift-Space | Open the next Done session, wrapping |
 | Esc | Return the keyboard: the focused terminal, else the last one, else move right |
 | `Cmd-[`, `Cmd-]` | Back or forward through the terminals you visited |
+| `Cmd-P` | Go to a tab; an unnamed tab with agents reads as their session names, as in the tree |
 
 Opening a session focuses its agent and pane; the terminal takes the keyboard. The cursor
 row is a raised plate with a bright rim and a large shadow; while the tree holds the keyboard the
@@ -214,7 +215,8 @@ its main checkout, retrying after 1 s a move that lost a sync conflict.
   `"preview": "layouts/clay-demo.png"`, `demo: true` on `sidebar-tree` and `tabs`, and a
   `clay-demo-term` block in place of the live `main` block; it has no `pane_gaps` option.
 - `layouts/clay.keys.json`: the `layout:clay` zone binds `ctrl-alt-p` → `clay-side.toggle`,
-  `cmd-[` → `clay-tabs.history_back`, `cmd-]` → `clay-tabs.history_forward`. There is no
+  `cmd-[` → `clay-tabs.history_back`, `cmd-]` → `clay-tabs.history_forward`, `cmd-p` →
+  `mod.open:clay-picker`. There is no
   `layout:clay-demo` zone.
 - `mods/clay-side/`: `mod.json` is `{ "place": "none", "focusable": true }`. `props.part` selects
   `top`, `tree` (the default) or `foot`; `props.demo: true` swaps the tree for invented data;
@@ -234,6 +236,10 @@ its main checkout, retrying after 1 s a move that lost a sync conflict.
 - `mods/clay-pane/`: `mod.json` is `{ "place": "none", "title": "Clay pane header" }`; `main.js`
   reads `panes()` and the `props.pane` Herdr supplies and draws the 32 px header, status marks and
   hover buttons.
+- `mods/clay-picker/`: a `mod.clone` of Herdr's `picker` (its `mod.json` keeps `cloned_from`).
+  The one change: an unnamed tab's row and filter use `tabLabel` from `name.js`, which joins the
+  `sessionName` of its agents (the same naming as `clay-side/tree.js`) and keeps the tab's own name
+  when it is named or holds no agent.
 - `mods/clay-demo-term/` (`{ "place": "none", "title": "Clay demo terminal", "focusable": true }`):
   a static two-pane fake terminal, 13 px JetBrains Mono on 20 px lines, headers 32 px with radius
   13, unfocused veil `#bg26`; no timers and no state.

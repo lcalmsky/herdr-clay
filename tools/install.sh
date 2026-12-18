@@ -4,7 +4,7 @@
 set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 HOME_DIR=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
-MODS="clay-side clay-tabs clay-pane clay-demo-term clay-demo-toast"
+MODS="clay-side clay-tabs clay-pane clay-picker clay-demo-term clay-demo-toast"
 ARCHIVE=$(mktemp)
 trap 'rm -f "$ARCHIVE"' EXIT
 for mod in $MODS; do
